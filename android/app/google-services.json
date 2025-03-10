@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "635634134902",
+    "project_id": "clonebca-8da26",
+    "storage_bucket": "clonebca-8da26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:635634134902:android:92b4d9cd2533e1b6ab5457",
+        "android_client_info": {
+          "package_name": "com.mybcaadmin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFUgbUxtw6KUSiC9iRhfDYiRygV03JIWo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
