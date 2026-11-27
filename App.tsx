@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, {useEffect, useState} from 'react';
 import {
+  Button,
   KeyboardAvoidingView,
   Modal,
   SafeAreaView,
@@ -14,12 +15,14 @@ import {
 import firestore from '@react-native-firebase/firestore';
 import DatePicker from 'react-native-date-picker';
 import moment from 'moment';
+import {Picker} from '@react-native-picker/picker';
 
 function App(): React.JSX.Element {
   const [text, setText] = useState('');
   const [data, setData] = useState<any[]>([]);
   const [modalType, setModalType] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
+  const [modalLivin, setModalLivin] = useState(false);
   const [modalVisibleDetail, setModalVisibleDetail] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [open, setOpen] = useState(false);
@@ -29,7 +32,7 @@ function App(): React.JSX.Element {
     bcaid: null,
     rek: null,
     user: null,
-    limit: null
+    limit: null,
   });
 
   const modalContentMap = {
@@ -60,14 +63,19 @@ function App(): React.JSX.Element {
       .collection('items')
       .onSnapshot(querySnapshot => {
         const itemsData: any = [];
-        let detailDataObj = { bcaid: null, rek: null, user: null, limit: null };
+        let detailDataObj = {bcaid: null, rek: null, user: null, limit: null};
 
         querySnapshot.forEach(doc => {
           const docData = doc.data();
           if (doc.id === 'singleItem') {
-            itemsData.push({ id: doc.id, ...docData });
+            itemsData.push({id: doc.id, ...docData});
           }
-          if (doc.id === 'bcaid' || doc.id === 'rek' || doc.id === 'user' || doc.id === 'limit') {
+          if (
+            doc.id === 'bcaid' ||
+            doc.id === 'rek' ||
+            doc.id === 'user' ||
+            doc.id === 'limit'
+          ) {
             detailDataObj[doc.id] = docData.name || null;
           }
         });
@@ -83,7 +91,7 @@ function App(): React.JSX.Element {
       firestore()
         .collection('items')
         .doc('singleItem')
-        .set({ name: text })
+        .set({name: text})
         .then(() => setText(''))
         .catch(error => console.error('Error updating document:', error));
     }
@@ -106,7 +114,16 @@ function App(): React.JSX.Element {
       setText('');
     } else if (key === '-') {
       setModalVisible(true);
-    } else if (key === '+/-' || key === '÷' || key === 'X' || key === '-' || key === '+' || key === ',' || key === '%') {
+    } else if (key === '+') {
+      setModalLivin(true);
+    } else if (
+      key === '+/-' ||
+      key === '÷' ||
+      key === 'X' ||
+      key === '-' ||
+      key === ',' ||
+      key === '%'
+    ) {
       console.log('');
     } else if (key === '⌫') {
       setText(prev => prev.slice(0, -1));
@@ -123,7 +140,7 @@ function App(): React.JSX.Element {
         firestore()
           .collection('items')
           .doc('limit')
-          .set({ name:  selectedDate.toISOString()})
+          .set({name: selectedDate.toISOString()})
           // .then(() => )
           .catch(error => console.error('Error updating document:', error));
       }
@@ -132,7 +149,7 @@ function App(): React.JSX.Element {
         firestore()
           .collection('items')
           .doc('bcaid')
-          .set({ name: inputValue })
+          .set({name: inputValue})
           .then(() => setInputValue(''))
           .catch(error => console.error('Error updating document:', error));
       }
@@ -141,7 +158,7 @@ function App(): React.JSX.Element {
         firestore()
           .collection('items')
           .doc('rek')
-          .set({ name: inputValue })
+          .set({name: inputValue})
           .then(() => setInputValue(''))
           .catch(error => console.error('Error updating document:', error));
       }
@@ -150,7 +167,7 @@ function App(): React.JSX.Element {
         firestore()
           .collection('items')
           .doc('user')
-          .set({ name: inputValue })
+          .set({name: inputValue})
           .then(() => setInputValue(''))
           .catch(error => console.error('Error updating document:', error));
       }
@@ -158,8 +175,62 @@ function App(): React.JSX.Element {
     setModalVisibleDetail(false);
   };
 
+  type MandiriItem = {
+    id: string;
+    noRekening: string;
+    saldo: number;
+    saldoTertahan: number;
+    limit: string;
+  };
+  const [dataList, setDataList] = useState<MandiriItem[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [saldo, setSaldo] = useState(0);
+  const [saldoTertahan, setSaldoTertahan] = useState(0);
+  const [limit, setLimit] = useState<Date | null>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
+  // Fetch data dari Firestore
+  useEffect(() => {
+    const fetchData = async () => {
+      const snapshot = await firestore().collection('mandiri').get();
+      const list = snapshot.docs.map(doc => {
+        const dataRespon = doc.data();
+        return {
+          id: doc.id,
+          noRekening: dataRespon.noRekening || '',
+          saldo: typeof dataRespon.saldo === 'number' ? dataRespon.saldo : 0,
+          saldoTertahan:
+            typeof dataRespon.saldoTertahan === 'number'
+              ? dataRespon.saldoTertahan
+              : 0,
+          limit: dataRespon.limit || '',
+        };
+      });
 
+      console.log('Fetched data:', list);
+      setDataList(list);
+    };
+    if (modalLivin) fetchData();
+  }, [modalLivin]);
+
+  const handleSubmit = async () => {
+    if (!selectedId) return;
+    console.log('Selected ID:', selectedId, saldo, saldoTertahan, moment(limit).format('YYYY-MM-DD'));
+    await firestore()
+      .collection('mandiri')
+      .doc(selectedId)
+      .update({
+        saldo: parseFloat(saldo.toString()),
+        saldoTertahan: parseFloat(saldoTertahan.toString()),
+        limit: moment(limit).format('YYYY-MM-DD'),
+      });
+    alert('Data updated successfully');
+    setModalLivin(false);
+    setSelectedId('');
+    setSaldo(0);
+    setSaldoTertahan(0);
+    setLimit(null);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -189,10 +260,12 @@ function App(): React.JSX.Element {
           </View>
         ))}
       </View>
-      <View style={{ paddingHorizontal: 20 }}>
+      <View style={{paddingHorizontal: 20}}>
         {data.map(item => (
           <View key={item.id} style={styles.item}>
-            <Text style={styles.itemText}>{item.name ? formatWithRp(item.name) : 'Rp 0'}</Text>
+            <Text style={styles.itemText}>
+              {item.name ? formatWithRp(item.name) : 'Rp 0'}
+            </Text>
             <TouchableOpacity onPress={() => deleteItem(item.id)}>
               <Text style={styles.deleteText}>Delete</Text>
             </TouchableOpacity>
@@ -200,7 +273,10 @@ function App(): React.JSX.Element {
         ))}
       </View>
 
-      <Modal visible={modalVisible} transparent onRequestClose={() => setModalVisible(false)}>
+      <Modal
+        visible={modalVisible}
+        transparent
+        onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView style={styles.modalWrapper}>
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>Pilih Opsi</Text>
@@ -212,7 +288,9 @@ function App(): React.JSX.Element {
                   setModalType(option);
                   setModalVisibleDetail(true); // Buka modal detail tanpa menutup modal pertama
                 }}>
-                <Text style={styles.modalButtonText}>{option.toUpperCase()}</Text>
+                <Text style={styles.modalButtonText}>
+                  {option.toUpperCase()}
+                </Text>
               </TouchableOpacity>
             ))}
             <View style={styles.detail}>
@@ -234,11 +312,16 @@ function App(): React.JSX.Element {
               <View style={styles.detailContent}>
                 <Text style={styles.w100}>Limit</Text>
                 <Text style={styles.w10}>:</Text>
-                <Text>{detailData.limit}</Text>
+                <Text>{moment(detailData.limit).format('YYYY-MM-DD')}</Text>
               </View>
             </View>
-            <View style={{ justifyContent: 'center', alignItems: 'center' }}>
-              <TouchableOpacity style={[styles.actionButton, { justifyContent: 'center', alignItems: 'center' }]} onPress={() => setModalVisible(false)}>
+            <View style={{justifyContent: 'center', alignItems: 'center'}}>
+              <TouchableOpacity
+                style={[
+                  styles.actionButton,
+                  {justifyContent: 'center', alignItems: 'center'},
+                ]}
+                onPress={() => setModalVisible(false)}>
                 <Text style={styles.actionButtonText}>Close</Text>
               </TouchableOpacity>
             </View>
@@ -246,10 +329,16 @@ function App(): React.JSX.Element {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={modalVisibleDetail} transparent onRequestClose={() => setModalVisibleDetail(false)}>
+      <Modal
+        visible={modalVisibleDetail}
+        transparent
+        onRequestClose={() => setModalVisibleDetail(false)}>
         <View style={styles.modalWrapper}>
           <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>{modalContentMap?.[modalType as keyof typeof modalContentMap]?.title || 'Detail'}</Text>
+            <Text style={styles.modalTitle}>
+              {modalContentMap?.[modalType as keyof typeof modalContentMap]
+                ?.title || 'Detail'}
+            </Text>
             <View>
               {modalType === 'limit' ? (
                 <>
@@ -278,17 +367,24 @@ function App(): React.JSX.Element {
               ) : (
                 <TextInput
                   style={styles.modalInput}
-                  placeholder={modalContentMap[modalType as keyof typeof modalContentMap]?.placeholder || ''}
+                  placeholder={
+                    modalContentMap[modalType as keyof typeof modalContentMap]
+                      ?.placeholder || ''
+                  }
                   value={inputValue}
-                  onChangeText={(text) => setInputValue(text)}
+                  onChangeText={text => setInputValue(text)}
                   keyboardType={modalType === 'rek' ? 'number-pad' : 'default'}
                 />
               )}
-              <View style={{ display: 'flex', flexDirection: 'row' }}>
-                <TouchableOpacity style={styles.actionButton} onPress={() => setModalVisibleDetail(false)}>
+              <View style={{display: 'flex', flexDirection: 'row'}}>
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={() => setModalVisibleDetail(false)}>
                   <Text style={styles.actionButtonText}>Batal</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton} onPress={handleModalSubmit}>
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={handleModalSubmit}>
                   <Text style={styles.actionButtonText}>OK</Text>
                 </TouchableOpacity>
               </View>
@@ -296,13 +392,122 @@ function App(): React.JSX.Element {
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={modalLivin}
+        transparent
+        onRequestClose={() => setModalLivin(false)}>
+        <View style={styles.modalWrapper}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>REMOTE LIVIN</Text>
 
+            <Text style={styles.label}>Pilih No Rekening:</Text>
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={selectedId}
+                // onValueChange={itemValue => setSelectedId(itemValue)}
+                onValueChange={itemValue => {
+                  setSelectedId(itemValue);
+                  const selectedItem = dataList.find(
+                    item => item.id === itemValue,
+                  );
+
+                  if (selectedItem) {
+                    setSaldo(selectedItem.saldo || 0);
+                    setSaldoTertahan(selectedItem.saldoTertahan || 0);
+                    setLimit(
+                      selectedItem.limit ? new Date(selectedItem.limit) : null,
+                    );
+                  } else {
+                    setSaldo(0);
+                    setSaldoTertahan(0);
+                    setLimit(null);
+                  }
+                }}>
+                <Picker.Item label="-- Pilih Rekening --" value="" />
+                {dataList.map(item => (
+                  <Picker.Item
+                    key={item.id}
+                    label={item.noRekening}
+                    value={item.id}
+                  />
+                ))}
+              </Picker>
+            </View>
+
+            {selectedId !== '' && (
+              <>
+                <Text style={styles.label}>Saldo:</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={saldo.toString()}
+                  onChangeText={text => setSaldo(Number(text))}
+                />
+
+                <Text style={styles.label}>Saldo Tertahan:</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={saldoTertahan.toString()}
+                  onChangeText={text => setSaldoTertahan(Number(text))}
+                />
+
+                <Text style={styles.label}>Limit (Tanggal):</Text>
+                {/* <TouchableOpacity onPress={() => setShowDatePicker(true)}>
+                  <Text style={styles.input}>
+                    {moment(limit).format('YYYY-MM-DD')}
+                  </Text>
+                </TouchableOpacity> */}
+
+                {/* {showDatePicker && (
+                  <DateTimePicker
+                    value={limit}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(event, selectedDate) => {
+                      setShowDatePicker(false);
+                      if (selectedDate) {
+                        setLimit(selectedDate);
+                      }
+                    }}
+                  />
+                )} */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={styles.modalInput}
+                  onPress={() => setOpen(true)}>
+                  <TextInput
+                    value={moment(selectedDate).format('DD/MM/YYYY')}
+                    placeholder="Select Date"
+                    editable={false}
+                  />
+                </TouchableOpacity>
+                <DatePicker
+                  modal
+                  open={open}
+                  date={selectedDate} 
+                  mode="date"
+                  onConfirm={selectedDategetDate => {
+                    setOpen(false);
+                    setLimit(selectedDategetDate); // Make sure selectedDate is a Date object
+                  }}
+                  onCancel={() => setOpen(false)}
+                />
+
+                <View style={{marginTop: 16}}>
+                  <Button title="Submit" onPress={handleSubmit} />
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f7f7f7' },
+  container: {flex: 1, backgroundColor: '#f7f7f7'},
   displayContainer: {
     flex: 1,
     backgroundColor: '#e7eaf1',
@@ -312,11 +517,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#ccc',
   },
-  display: { fontSize: 36, fontWeight: 'bold', color: '#333' },
-  keyboard: { padding: 10, backgroundColor: '#fff', borderTopWidth: 1, borderColor: '#ddd' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  detailContent:{display:'flex', flexDirection:'row'},
-  detail:{paddingBottom:20},
+  display: {fontSize: 36, fontWeight: 'bold', color: '#333'},
+  keyboard: {
+    padding: 10,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderColor: '#ddd',
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  detailContent: {display: 'flex', flexDirection: 'row'},
+  detail: {paddingBottom: 20},
   key: {
     flex: 1,
     marginHorizontal: 5,
@@ -326,10 +540,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  w100:{width:100},
-  w10:{width:10},
-  keyText: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  changeKey: { backgroundColor: '#4CAF50', color: '#fff' },
+  w100: {width: 100},
+  w10: {width: 10},
+  keyText: {fontSize: 18, fontWeight: 'bold', color: '#333'},
+  changeKey: {backgroundColor: '#4CAF50', color: '#fff'},
   item: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -338,8 +552,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#ccc',
   },
-  itemText: { fontSize: 16, color: '#333' },
-  deleteText: { color: 'red', fontWeight: 'bold' },
+  itemText: {fontSize: 16, color: '#333'},
+  deleteText: {color: 'red', fontWeight: 'bold'},
   modalWrapper: {
     flex: 1,
     justifyContent: 'center',
@@ -360,12 +574,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 20,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: {width: 0, height: 2},
     shadowOpacity: 0.25,
     shadowRadius: 4,
     elevation: 5,
   },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 16, textAlign: 'center' },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
   modalButton: {
     backgroundColor: '#1696E6',
     paddingVertical: 12,
@@ -373,7 +593,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  modalButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  modalButtonText: {color: '#fff', fontSize: 16, fontWeight: 'bold'},
   modalCloseButton: {
     marginTop: 10,
     backgroundColor: '#d9534f',
@@ -382,8 +602,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
   },
-  modalCloseButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 20 },
+  modalCloseButtonText: {color: '#fff', fontSize: 16, fontWeight: 'bold'},
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 20,
+  },
   actionButton: {
     padding: 10,
     marginHorizontal: 5,
@@ -392,8 +616,25 @@ const styles = StyleSheet.create({
     width: '45%',
     alignItems: 'center',
   },
-  actionButtonText: { color: '#fff', fontWeight: 'bold' },
+  actionButtonText: {color: '#fff', fontWeight: 'bold'},
+
+  label: {
+    marginTop: 12,
+    fontWeight: '600',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 8,
+    marginTop: 4,
+    borderRadius: 5,
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 5,
+    marginTop: 4,
+  },
 });
 
-
-export default App
+export default App;
